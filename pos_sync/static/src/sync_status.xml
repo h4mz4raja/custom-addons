@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-inherit="point_of_sale.Navbar" t-inherit-mode="extension">
+        <!-- One button beside the menu; its colour is the worst status. -->
+        <xpath expr="//div[hasclass('status-buttons')]/CashierName" position="before">
+            <Dropdown t-if="tillStatus.data.sales or tillStatus.error">
+                <button class="btn btn-light btn-lg lh-lg position-relative pos-sync-button"
+                        t-att-title="tillStatus.error ? 'Sync status unavailable' : 'Sync status'"
+                        t-att-aria-label="tillStatus.error ? 'Sync status unavailable' : 'Sync status'">
+                    <i class="fa fa-fw fa-lg fa-exchange" t-att-class="'text-' + syncTone"/>
+                    <span t-if="syncCount" class="badge rounded-pill position-absolute top-0 end-0"
+                          t-att-class="'text-bg-' + syncTone" t-esc="syncCount"/>
+                </button>
+                <t t-set-slot="content">
+                    <div class="p-2">
+                        <div t-if="tillStatus.error" class="dropdown-item-text text-danger" role="status">Sync status unavailable. Check local Odoo.</div>
+                        <t t-else="" t-foreach="Object.keys(tillStatus.data)" t-as="key" t-key="key">
+                            <t t-set="item" t-value="tillStatus.data[key]"/>
+                            <DropdownItem onSelected="() => this.openSyncDetails(key)">
+                                <span t-att-title="item.hint">
+                                    <i class="fa fa-circle me-2" t-att-class="'text-' + item.tone"/>
+                                    <span t-esc="key === 'sales' ? '↑ Sales' : '↓ Catalog'"/> · <strong t-esc="item.label"/>
+                                    <span t-if="item.count" class="ms-1" t-esc="item.count"/>
+                                </span>
+                            </DropdownItem>
+                        </t>
+                    </div>
+                </t>
+            </Dropdown>
+        </xpath>
+    </t>
+    <t t-name="pos_sync.Details">
+        <Dialog title="props.channel === 'sales' ? 'Sales uploads' : 'Catalog downloads'" size="'md'">
+            <div t-if="state.error" role="alert" class="alert alert-warning">Cannot read local status. Check the connection to this till.</div>
+            <t t-elif="state.data">
+                <t t-set="data" t-value="state.data"/>
+                <div t-att-class="'alert alert-' + data.tone">
+                    <strong t-esc="data.label"/>
+                    <span t-if="data.count"> · <t t-esc="data.count"/> unresolved</span>
+                    <div class="mt-1" t-esc="data.hint"/>
+                </div>
+                <div class="mb-2">
+                    <span t-esc="props.channel === 'sales' ? 'Last confirmed upload' : 'Last successful catalog check'"/>
+                    <strong class="d-block" t-esc="data.last ? time(data.last) : 'None recorded'"/>
+                </div>
+                <button class="btn btn-link px-0" t-att-aria-expanded="state.more"
+                        t-on-click="() => state.more = !state.more">
+                    <t t-esc="state.more ? 'Hide activity' : 'See more · Recent activity'"/>
+                </button>
+                <div t-if="state.more" class="overflow-auto" style="max-height: 40vh">
+                    <div t-if="!data.logs.length" class="text-muted">No activity recorded yet.</div>
+                    <div t-foreach="data.logs" t-as="entry" t-key="entry_index" class="border-top py-2">
+                        <small class="text-muted" t-esc="time(entry[0])"/>
+                        <div class="text-break" t-esc="entry[1]"/>
+                    </div>
+                </div>
+            </t>
+            <span t-else="">Checking local status…</span>
+            <t t-set-slot="footer">
+                <button class="btn btn-primary" t-on-click="props.close">Close</button>
+                <button class="btn btn-secondary" t-on-click="refresh" t-att-disabled="state.busy">Refresh status</button>
+            </t>
+        </Dialog>
+    </t>
+</templates>
